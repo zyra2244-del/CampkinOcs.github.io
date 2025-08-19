@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My OC Wiki</title>
+  <style>
+    :root {
+      --bg: #0f1220;
+      --panel: #161a2b;
+      --muted: #8b91a7;
+      --text: #e6e9f4;
+      --accent: #7cc6ff;
+      --accent-2: #a89cff;
+      --border: #28304a;
+      --card: #1b2035;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: linear-gradient(180deg, var(--bg), #0c0f1a 60%);
+      color: var(--text);
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: linear-gradient(180deg, rgba(15,18,32,.95), rgba(15,18,32,.75));
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+    }
+    .bar { display:flex; gap:16px; align-items:center; justify-content:space-between; padding:14px 0; }
+    .title { font-size: clamp(20px, 3vw, 32px); font-weight: 800; letter-spacing:.3px; }
+    .title small { font-weight: 500; color: var(--muted); font-size: .6em; }
+
+    .tools { display:flex; gap:12px; flex-wrap: wrap; }
+    .search { flex:1 1 260px; min-width: 220px; position:relative; }
+    .search input {
+      width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--border);
+      background: var(--panel); color: var(--text); outline: none;
+    }
+    .search input::placeholder { color: #9aa1bb; }
+
+    .tags { display:flex; gap:8px; flex-wrap: wrap; }
+    .tag { padding:8px 10px; border:1px solid var(--border); border-radius:999px; cursor:pointer;
+           background: var(--panel); color: var(--muted); font-size: 12px; }
+    .tag.active { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124,198,255,.15) inset; }
+
+    .grid { display:grid; gap:16px; grid-template-columns: repeat( auto-fill, minmax(220px, 1fr) ); margin-top:16px; }
+
+    .card { background: var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; }
+    .thumb { aspect-ratio: 4/3; background:#0d1326; }
+    .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+    .body { padding:14px; display:flex; flex-direction:column; gap:10px; }
+    .name { font-weight: 800; font-size: 18px; letter-spacing:.2px; }
+    .bio { color: var(--muted); line-height: 1.4; font-size: 14px; min-height: 3em; }
+    .pillz { display:flex; flex-wrap: wrap; gap:6px; }
+    .pill { background: #151a2d; border:1px solid var(--border); padding:4px 8px; border-radius:999px; font-size: 12px; color:#a8b0cc; }
+    .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+
+    .btn {
+      appearance:none; border:1px solid var(--border); background: linear-gradient(180deg, #1b2344, #151c39);
+      color: var(--text); padding:10px 12px; border-radius:10px; cursor:pointer; font-weight:700; width:100%;
+    }
+    .btn:hover { border-color: var(--accent-2); box-shadow: 0 0 0 2px rgba(168,156,255,.15) inset; }
+
+    .empty { text-align:center; color: var(--muted); padding: 40px 0; }
+    footer { color: var(--muted); text-align:center; padding: 28px 0 40px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="title">My OC Wiki <small>— quick reference</small></div>
+      <div class="tools" role="search">
+        <div class="search"><input id="q" type="search" placeholder="Search by name or tag…" aria-label="Search" /></div>
+        <div class="tags" id="tagBar"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="grid" id="grid" aria-live="polite"></div>
+    <div id="empty" class="empty" hidden>No results. Try clearing filters.</div>
+  </main>
+
+  <footer>
+    Made with ❤️ for your original characters. Edit this file to customize everything.
+  </footer>
+
+  <script>
+    const OCS = [
+      {
+        name: "Avi",
+        img: "Avi.png",
+        imgHover: "AviImageHover.png",
+        bio: "The mayor of the townsfolk.",
+        tags: ["Mayor"],
+        link: "maya.html"
+      },
+      {
+        name: "K-7 Orbit",
+        img: "k7.png",
+        imgHover: "k7-hover.png",
+        bio: "Prototype scout drone that learned to paint nebulas.",
+        tags: ["robot", "scifi"],
+        link: "k7.html"
+      }
+    ];
+
+    const ALL_TAGS = Array.from(new Set(OCS.flatMap(o => o.tags))).sort();
+
+    const grid = document.getElementById('grid');
+    const tagBar = document.getElementById('tagBar');
+    const empty = document.getElementById('empty');
+    const q = document.getElementById('q');
+    const activeTags = new Set();
+
+    function card(oc){
+      const figure = document.createElement('div');
+      figure.className = 'card';
+
+      const t = document.createElement('div');
+      t.className = 'thumb';
+      if (oc.img) {
+        const img = new Image();
+        img.alt = oc.name;
+        img.loading = 'lazy';
+        img.src = oc.img;
+        if (oc.imgHover) {
+          img.addEventListener("mouseenter", () => img.src = oc.imgHover);
+          img.addEventListener("mouseleave", () => img.src = oc.img);
+        }
+        t.appendChild(img);
+      }
+      figure.appendChild(t);
+
+      const body = document.createElement('div');
+      body.className = 'body';
+
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = oc.name;
+      body.appendChild(name);
+
+      const bio = document.createElement('div');
+      bio.className = 'bio';
+      bio.textContent = oc.bio || '';
+      body.appendChild(bio);
+
+      if (oc.tags?.length) {
+        const pillz = document.createElement('div');
+        pillz.className = 'pillz';
+        oc.tags.forEach(t => {
+          const el = document.createElement('span');
+          el.className = 'pill';
+          el.textContent = t;
+          pillz.appendChild(el);
+        });
+        body.appendChild(pillz);
+      }
+
+      if (oc.link) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        btn.textContent = 'Open full profile →';
+        btn.addEventListener('click', () => {
+          window.open(oc.link, '_blank');
+        });
+        row.appendChild(btn);
+        body.appendChild(row);
+      }
+
+      figure.appendChild(body);
+      figure.id = encodeURIComponent(oc.name);
+      return figure;
+    }
+
+    function render(){
+      const term = q.value.trim().toLowerCase();
+      const tagFilter = activeTags.size ? (tags => tags?.some(t => activeTags.has(t))) : (()=>true);
+
+      const items = OCS.filter(o => {
+        const nameHit = o.name.toLowerCase().includes(term);
+        const tagHit = term && o.tags?.some(t => t.toLowerCase().includes(term));
+        const bioHit = term && (o.bio||'').toLowerCase().includes(term);
+        return (!term || nameHit || tagHit || bioHit) && tagFilter(o.tags || []);
+      });
+
+      grid.innerHTML = '';
+      items.forEach(o => grid.appendChild(card(o)));
+      empty.hidden = items.length !== 0;
+    }
+
+    function renderTags(){
+      tagBar.innerHTML = '';
+      ALL_TAGS.forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'tag';
+        btn.textContent = t;
+        btn.setAttribute('aria-pressed', 'false');
+        btn.addEventListener('click', () => {
+          if (activeTags.has(t)) { activeTags.delete(t); btn.classList.remove('active'); }
+          else { activeTags.add(t); btn.classList.add('active'); }
+          render();
+        });
+        tagBar.appendChild(btn);
+      });
+    }
+
+    q.addEventListener('input', render);
+
+    renderTags();
+    render();
+
+    if (location.hash) {
+      const id = decodeURIComponent(location.hash.slice(1));
+      setTimeout(() => document.getElementById(id)?.scrollIntoView({behavior:'smooth', block:'center'}), 100);
+    }
+  </script>
+</body>
+</html>
